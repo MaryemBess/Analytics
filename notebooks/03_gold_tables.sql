@@ -1,41 +1,41 @@
 -- Databricks notebook source
 -- MAGIC %md
--- MAGIC # 03 - Tables métier (couche gold)
--- MAGIC On part de `emploi.silver.offres` et on crée des tables prêtes à répondre à des questions :
--- MAGIC - `gold.offres` : une ligne par offre, avec des descriptions de colonnes (utile pour Genie)
--- MAGIC - `gold.offres_par_region` : combien d'offres, part de CDI et salaire moyen par région
--- MAGIC - `gold.top_recruteurs` : les entreprises qui publient le plus d'offres
--- MAGIC - `gold.offres_par_jour` : l'évolution du nombre d'offres publiées
+-- MAGIC # 03 - Business tables (gold layer)
+-- MAGIC Builds tables from `emploi.silver.offres` that answer business questions:
+-- MAGIC - `gold.offres`: one row per posting, with column descriptions (used by Genie)
+-- MAGIC - `gold.offres_par_region`: postings, share of permanent contracts (CDI) and average salary by region
+-- MAGIC - `gold.top_recruteurs`: companies ranked by number of postings
+-- MAGIC - `gold.offres_par_jour`: number of postings published per day
 -- MAGIC
--- MAGIC Tout est reconstruit à chaque lancement : tu peux le relancer sans risque.
+-- MAGIC Everything is rebuilt on every run, so it is safe to re-run.
 
 -- COMMAND ----------
 
--- 1) Table détaillée, une ligne par offre
+-- 1) Detail table, one row per posting
 CREATE OR REPLACE TABLE emploi.gold.offres
-COMMENT 'Offres d''emploi en France issues de l''API Adzuna, une ligne par offre'
+COMMENT 'Job postings in France from the Adzuna API, one row per posting'
 AS SELECT id, titre, entreprise, region, departement, categorie, type_contrat,
           temps_travail, salaire_moyen, jour_publication, url
    FROM emploi.silver.offres;
 
--- On documente chaque colonne (Genie s'en sert pour comprendre les données)
-ALTER TABLE emploi.gold.offres ALTER COLUMN id               COMMENT 'Identifiant unique de l''offre chez Adzuna';
-ALTER TABLE emploi.gold.offres ALTER COLUMN titre            COMMENT 'Intitulé du poste';
-ALTER TABLE emploi.gold.offres ALTER COLUMN entreprise       COMMENT 'Entreprise qui recrute';
-ALTER TABLE emploi.gold.offres ALTER COLUMN region           COMMENT 'Région française du poste';
-ALTER TABLE emploi.gold.offres ALTER COLUMN departement      COMMENT 'Département ou grande ville du poste';
-ALTER TABLE emploi.gold.offres ALTER COLUMN categorie        COMMENT 'Catégorie métier selon Adzuna';
-ALTER TABLE emploi.gold.offres ALTER COLUMN type_contrat     COMMENT 'CDI, CDD / mission ou Non précisé';
-ALTER TABLE emploi.gold.offres ALTER COLUMN temps_travail    COMMENT 'Temps plein, Temps partiel ou Non précisé';
-ALTER TABLE emploi.gold.offres ALTER COLUMN salaire_moyen    COMMENT 'Salaire annuel brut moyen en euros (souvent non renseigné)';
-ALTER TABLE emploi.gold.offres ALTER COLUMN jour_publication COMMENT 'Date de publication de l''offre';
-ALTER TABLE emploi.gold.offres ALTER COLUMN url              COMMENT 'Lien vers l''offre';
+-- Document every column (Genie uses these descriptions to understand the data)
+ALTER TABLE emploi.gold.offres ALTER COLUMN id               COMMENT 'Unique posting ID at Adzuna';
+ALTER TABLE emploi.gold.offres ALTER COLUMN titre            COMMENT 'Job title';
+ALTER TABLE emploi.gold.offres ALTER COLUMN entreprise       COMMENT 'Hiring company';
+ALTER TABLE emploi.gold.offres ALTER COLUMN region           COMMENT 'French region of the job';
+ALTER TABLE emploi.gold.offres ALTER COLUMN departement      COMMENT 'French département or large city of the job';
+ALTER TABLE emploi.gold.offres ALTER COLUMN categorie        COMMENT 'Job category according to Adzuna';
+ALTER TABLE emploi.gold.offres ALTER COLUMN type_contrat     COMMENT 'Contract type: CDI (permanent), CDD / mission (fixed-term) or Non précisé (unknown)';
+ALTER TABLE emploi.gold.offres ALTER COLUMN temps_travail    COMMENT 'Working time: Temps plein (full time), Temps partiel (part time) or Non précisé';
+ALTER TABLE emploi.gold.offres ALTER COLUMN salaire_moyen    COMMENT 'Average gross annual salary in euros (often missing)';
+ALTER TABLE emploi.gold.offres ALTER COLUMN jour_publication COMMENT 'Publication date of the posting';
+ALTER TABLE emploi.gold.offres ALTER COLUMN url              COMMENT 'Link to the posting';
 
 -- COMMAND ----------
 
--- 2) Indicateurs par région
+-- 2) Indicators by region
 CREATE OR REPLACE TABLE emploi.gold.offres_par_region
-COMMENT 'Nombre d''offres, part de CDI et salaire moyen par région'
+COMMENT 'Number of postings, share of permanent contracts (CDI) and average salary by region'
 AS
 SELECT
   coalesce(region, 'Non précisée')                                 AS region,
@@ -49,9 +49,9 @@ ORDER BY nb_offres DESC;
 
 -- COMMAND ----------
 
--- 3) Les entreprises qui recrutent le plus
+-- 3) Companies hiring the most
 CREATE OR REPLACE TABLE emploi.gold.top_recruteurs
-COMMENT 'Entreprises classées par nombre d''offres publiées'
+COMMENT 'Companies ranked by number of postings'
 AS
 SELECT
   entreprise,
@@ -65,9 +65,9 @@ ORDER BY nb_offres DESC;
 
 -- COMMAND ----------
 
--- 4) Évolution dans le temps
+-- 4) Trend over time
 CREATE OR REPLACE TABLE emploi.gold.offres_par_jour
-COMMENT 'Nombre d''offres publiées par jour'
+COMMENT 'Number of postings published per day'
 AS
 SELECT
   jour_publication,
@@ -80,10 +80,10 @@ ORDER BY jour_publication;
 
 -- COMMAND ----------
 
--- Vérification : les régions qui recrutent le plus
+-- Check: regions with the most postings
 SELECT * FROM emploi.gold.offres_par_region LIMIT 10;
 
 -- COMMAND ----------
 
--- Vérification : le top 10 des recruteurs
+-- Check: top 10 hiring companies
 SELECT * FROM emploi.gold.top_recruteurs LIMIT 10;

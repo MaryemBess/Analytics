@@ -1,22 +1,22 @@
 # Databricks notebook source
 # MAGIC %md
-# MAGIC # 00 - Mise en place
-# MAGIC Ce notebook prépare l'espace de rangement des données : le catalogue `emploi` et ses 3 schémas.
-# MAGIC - **bronze** : les offres brutes, telles que reçues de l'API
-# MAGIC - **silver** : les offres nettoyées
-# MAGIC - **gold** : les tables prêtes pour les analyses et Genie
+# MAGIC # 00 - Setup
+# MAGIC This notebook creates the storage structure: the `emploi` catalog and its 3 schemas.
+# MAGIC - **bronze**: raw job postings, as returned by the API
+# MAGIC - **silver**: cleaned job postings
+# MAGIC - **gold**: business-ready tables for analysis and Genie
 # MAGIC
-# MAGIC Tu peux le relancer sans risque : il ne crée que ce qui manque.
+# MAGIC Safe to re-run: it only creates what is missing.
 
 # COMMAND ----------
 
-CATALOGUE = "emploi"
+CATALOG = "emploi"
 
-spark.sql(f"CREATE CATALOG IF NOT EXISTS {CATALOGUE}")
+spark.sql(f"CREATE CATALOG IF NOT EXISTS {CATALOG}")
 for schema in ["bronze", "silver", "gold"]:
-    spark.sql(f"CREATE SCHEMA IF NOT EXISTS {CATALOGUE}.{schema}")
+    spark.sql(f"CREATE SCHEMA IF NOT EXISTS {CATALOG}.{schema}")
 
 # COMMAND ----------
 
-# Vérification : on affiche les schémas du catalogue
-display(spark.sql(f"SHOW SCHEMAS IN {CATALOGUE}"))
+# Check: list the catalog's schemas
+display(spark.sql(f"SHOW SCHEMAS IN {CATALOG}"))

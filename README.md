@@ -1,67 +1,69 @@
-# Marché de l'emploi data en France · Databricks
+# Data Job Market in France · Databricks
 
-Pipeline de données qui récupère les offres d'emploi data publiées en France, les nettoie et les rend interrogeables **en français** avec Databricks Genie.
+A data pipeline that collects data job postings published in France, cleans them, and makes them queryable **in plain language** with Databricks Genie.
 
-> **Question métier :** où recrute-t-on en data en France, qui recrute, en CDI ou non, et à quel salaire ?
+> **Business question:** where are data jobs in France, who is hiring, on permanent or fixed-term contracts, and at what salary?
 
-Exemple de réponse de Genie à « Quelles sont les 5 régions qui publient le plus d'offres ? » : Île-de-France (117), Occitanie (18), Nouvelle-Aquitaine (17), Auvergne-Rhône-Alpes (15). L'Île-de-France concentre 47 % des 250 offres.
+Sample Genie answer to "Which 5 regions publish the most job postings?": Île-de-France (117), Occitanie (18), Nouvelle-Aquitaine (17), Auvergne-Rhône-Alpes (15). Île-de-France alone accounts for 47% of the 250 postings.
 
-## Stack
+## Tech stack
 
 | | |
 |---|---|
-| Plateforme | Databricks Free Edition (calcul serverless) |
-| Stockage | Tables Delta, Unity Catalog (catalogue `emploi`) |
-| Langages | Python (ingestion API), SQL (transformations) |
-| Source | [API Adzuna](https://developer.adzuna.com) |
-| Restitution | Espace Genie (questions en langage naturel) |
+| Platform | Databricks Free Edition (serverless compute) |
+| Storage | Delta tables, Unity Catalog (`emploi` catalog) |
+| Languages | Python (API ingestion), SQL (transformations) |
+| Source | [Adzuna API](https://developer.adzuna.com) |
+| Consumption | Genie space (natural-language questions) |
 
-## Architecture (médaillon)
+## Architecture (medallion)
 
 ```
-API Adzuna ──01_ingest_adzuna──▶ BRONZE ──02_silver_offres──▶ SILVER ──03_gold_tables──▶ GOLD ──▶ Genie
-   (JSON)      (Python, MERGE)   offres brutes   (SQL)       offres propres   (SQL)     4 tables métier
-       ▲
-  secret scope « adzuna » (clé API, jamais dans le code)
+Adzuna API ──01_ingest_adzuna──▶ BRONZE ──02_silver_offres──▶ SILVER ──03_gold_tables──▶ GOLD ──▶ Genie
+  (JSON)      (Python, MERGE)   raw postings    (SQL)       clean postings   (SQL)    4 business tables
+     ▲
+ secret scope "adzuna" (API key, never in the code)
 ```
 
-| Couche | Table(s) | Rôle |
+| Layer | Table(s) | Role |
 |---|---|---|
-| Bronze | `emploi.bronze.offres_adzuna` | Offres brutes, une ligne par offre, chargées par `MERGE` (pas de doublon) |
-| Silver | `emploi.silver.offres` | Dates typées, lieu découpé en région / département, CDI / CDD traduits, salaires aberrants écartés |
-| Gold | `offres`, `offres_par_region`, `top_recruteurs`, `offres_par_jour` | Tables métier documentées (commentaires de tables et colonnes) pour l'analyse et Genie |
+| Bronze | `emploi.bronze.offres_adzuna` | Raw postings, one row per posting, loaded with `MERGE` (no duplicates) |
+| Silver | `emploi.silver.offres` | Typed dates, location split into region / département, contract types mapped, implausible salaries removed |
+| Gold | `offres`, `offres_par_region`, `top_recruteurs`, `offres_par_jour` | Documented business tables (table and column comments) for analysis and Genie |
+
+Table and column names are in French because the dataset covers the French job market (e.g. `offres` = postings, `entreprise` = company, `salaire_moyen` = average salary, CDI = permanent contract, CDD = fixed-term contract).
 
 ## Notebooks
 
-| Ordre | Notebook | Ce qu'il fait |
+| Order | Notebook | What it does |
 |---|---|---|
-| 1 | [`00_setup.py`](notebooks/00_setup.py) | Crée le catalogue `emploi` et les schémas `bronze`, `silver`, `gold` |
-| 2 | [`00b_cle_adzuna.py`](notebooks/00b_cle_adzuna.py) | Range `app_id` / `app_key` dans un secret scope (une seule fois) |
-| 3 | [`01_ingest_adzuna.py`](notebooks/01_ingest_adzuna.py) | Appelle l'API page par page et charge la couche bronze |
-| 4 | [`02_silver_offres.sql`](notebooks/02_silver_offres.sql) | Nettoie et normalise les offres |
-| 5 | [`03_gold_tables.sql`](notebooks/03_gold_tables.sql) | Construit les tables métier |
+| 1 | [`00_setup.py`](notebooks/00_setup.py) | Creates the `emploi` catalog and the `bronze`, `silver`, `gold` schemas |
+| 2 | [`00b_adzuna_secret.py`](notebooks/00b_adzuna_secret.py) | Stores `app_id` / `app_key` in a secret scope (run once) |
+| 3 | [`01_ingest_adzuna.py`](notebooks/01_ingest_adzuna.py) | Calls the API page by page and loads the bronze layer |
+| 4 | [`02_silver_offres.sql`](notebooks/02_silver_offres.sql) | Cleans and standardizes the postings |
+| 5 | [`03_gold_tables.sql`](notebooks/03_gold_tables.sql) | Builds the business tables |
 
-Tous les notebooks sont **idempotents** : on peut les relancer sans créer de doublons ni d'erreurs.
+All notebooks are **idempotent**: they can be re-run without creating duplicates or errors.
 
-## Lancer le projet
+## How to run it
 
-1. Créer un compte [Databricks Free Edition](https://www.databricks.com/learn/free-edition) et une clé [Adzuna](https://developer.adzuna.com).
-2. Importer le dossier `notebooks/` dans le Workspace Databricks.
-3. Lancer `00_setup`, puis `00b_cle_adzuna` (saisir la clé dans les champs en haut), puis `01`, `02`, `03` dans l'ordre, sur le calcul **Serverless**.
-4. Créer un espace Genie sur les 4 tables `emploi.gold.*`.
+1. Create a [Databricks Free Edition](https://www.databricks.com/learn/free-edition) account and an [Adzuna](https://developer.adzuna.com) API key.
+2. Import the `notebooks/` folder into your Databricks Workspace.
+3. On **Serverless** compute, run `00_setup`, then `00b_adzuna_secret` (enter the key in the widgets at the top), then `01`, `02`, `03` in order.
+4. Create a Genie space on the 4 `emploi.gold.*` tables.
 
-## Bonnes pratiques mises en œuvre
+## Best practices applied
 
-- **Sécurité** : clé API dans un secret scope, lue avec `dbutils.secrets.get`, jamais en clair.
-- **Qualité** : contrôle d'unicité des offres, fonctions tolérantes (`try_element_at`, `try_to_timestamp`) face aux données incomplètes.
-- **Documentation** : commentaires sur les tables et colonnes gold, réutilisés par Genie.
-- **Reproductibilité** : setup scripté, traitements relançables.
+- **Security**: API key kept in a secret scope and read with `dbutils.secrets.get`, never in plain text.
+- **Data quality**: uniqueness check on postings, fault-tolerant functions (`try_element_at`, `try_to_timestamp`) for incomplete data.
+- **Documentation**: comments on gold tables and columns, reused by Genie.
+- **Reproducibility**: scripted setup, re-runnable transformations.
 
-## Limites et pistes
+## Limitations and next steps
 
-- 250 offres pour le mot-clé « data » : élargir les recherches et planifier un Job quotidien pour avoir un historique.
-- Seules 43 offres sur 250 indiquent un salaire : les moyennes sont à lire avec prudence.
-- Pistes : extraire les compétences demandées (SQL, Python, Power BI…) des descriptions, ajouter un dashboard, intégrer l'API France Travail si l'accès est obtenu.
+- 250 postings for the keyword "data": broaden the searches and schedule a daily Job to build a history.
+- Only 43 of the 250 postings include a salary, so salary averages should be read with caution.
+- Ideas: extract required skills (SQL, Python, Power BI…) from descriptions, add a dashboard, integrate the France Travail API if access is granted.
 
 ---
-Données : offres fournies par [The Adzuna API](https://www.adzuna.fr).
+Data: job postings provided by [The Adzuna API](https://www.adzuna.fr).
